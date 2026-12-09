@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Service Centre — Queue &amp; Token Manager</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-mark">Q</div>
+      <div>
+        <h1>Public Service Centre</h1>
+        <p class="subtitle">Queue &amp; Token Management Console</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="clockDisplay" class="clock-pill">--:--:--</span>
+      <button id="seedBtn" class="btn btn-secondary" type="button">Load Sample Traffic</button>
+      <button id="resetBtn" class="btn btn-ghost" type="button">Reset</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toastBanner" class="toast hidden" role="status" aria-live="polite"></div>
+    <div id="unservedWarning" class="alert-warning hidden"></div>
+
+    <section class="kpi-grid" aria-label="Centre Summary">
+      <div class="kpi-card">
+        <span class="kpi-label">Tokens Issued</span>
+        <strong id="kpiIssued" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Currently Waiting</span>
+        <strong id="kpiWaiting" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">In Service</span>
+        <strong id="kpiInService" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Completed</span>
+        <strong id="kpiCompleted" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card kpi-highlight">
+        <span class="kpi-label">Overall Avg Wait</span>
+        <strong id="kpiAvgWait" class="kpi-value">—</strong>
+      </div>
+    </section>
+
+    <div class="main-grid">
+      <!-- Left Column: Visitor Check-In Kiosk & Setup -->
+      <div class="stack">
+        <section class="card">
+          <div class="card-header">
+            <h2>Visitor Check-In Kiosk</h2>
+            <span class="badge badge-neutral">Issue Token</span>
+          </div>
+          <form id="issueForm" class="form-stack">
+            <label class="field">
+              <span>Service Category</span>
+              <select id="serviceSelect" required></select>
+            </label>
+
+            <div class="field">
+              <span>Priority Category</span>
+              <div class="priority-pills" id="priorityGroup">
+                <label class="pill">
+                  <input type="radio" name="priority" value="STANDARD" checked />
+                  <span>Standard</span>
+                </label>
+                <label class="pill">
+                  <input type="radio" name="priority" value="SENIOR_OR_DISABLED" />
+                  <span>Senior / Disabled</span>
+                </label>
+                <label class="pill">
+                  <input type="radio" name="priority" value="PRIORITY" />
+                  <span>Priority</span>
+                </label>
+                <label class="pill">
+                  <input type="radio" name="priority" value="EMERGENCY" />
+                  <span>Emergency</span>
+                </label>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>Visitor Name <small>(optional)</small></span>
+              <input id="visitorNameInput" type="text" placeholder="e.g., Maya Patel" maxlength="60" />
+            </label>
+
+            <label class="field">
+              <span>Custom Token ID <small>(optional — test duplicates)</small></span>
+              <input id="customTokenInput" type="text" placeholder="Leave blank to auto-generate" maxlength="20" />
+            </label>
+
+            <button class="btn btn-primary btn-full" type="submit">Generate Token</button>
+          </form>
+
+          <div id="issuedTicket" class="ticket-box hidden">
+            <div class="ticket-label">Issued Token</div>
+            <div id="ticketId" class="ticket-id">PAS-001</div>
+            <div id="ticketMeta" class="ticket-meta"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Configure Services &amp; Counters</h2>
+          </div>
+
+          <form id="addServiceForm" class="form-stack compact-form">
+            <h3>Register Service Category</h3>
+            <div class="row-2">
+              <label class="field">
+                <span>Code</span>
+                <input id="newSvcCode" type="text" placeholder="e.g., VISA" required maxlength="10" />
+              </label>
+              <label class="field">
+                <span>Prefix</span>
+                <input id="newSvcPrefix" type="text" placeholder="VIS" maxlength="5" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Service Name</span>
+              <input id="newSvcName" type="text" placeholder="e.g., Visa Renewals" required maxlength="50" />
+            </label>
+            <button class="btn btn-secondary" type="submit">Add Service</button>
+          </form>
+
+          <hr class="divider" />
+
+          <form id="addCounterForm" class="form-stack compact-form">
+            <h3>Add Service Counter</h3>
+            <div class="row-2">
+              <label class="field">
+                <span>Counter ID</span>
+                <input id="newCounterId" type="text" placeholder="e.g., C4" required maxlength="10" />
+              </label>
+              <label class="field">
+                <span>Counter Name</span>
+                <input id="newCounterName" type="text" placeholder="e.g., Counter 4" required maxlength="40" />
+              </label>
+            </div>
+            <div class="field">
+              <span>Supported Services</span>
+              <div id="counterServiceCheckboxes" class="checkbox-grid"></div>
+            </div>
+            <button class="btn btn-secondary" type="submit">Add Counter</button>
+          </form>
+        </section>
+      </div>
+
+      <!-- Right Column: Counters, Live Queues & Metrics -->
+      <div class="stack">
+        <section class="card">
+          <div class="card-header">
+            <h2>Service Counters &amp; Now Serving</h2>
+            <span class="badge badge-info">Live Operator Desk</span>
+          </div>
+          <div id="countersGrid" class="counters-grid"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Waiting Queues by Service</h2>
+            <span class="hint">Ordered by priority rule, then arrival time</span>
+          </div>
+          <div id="queuesContainer" class="queues-grid"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Service Metrics &amp; Waiting Time Report</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th class="num">Counters</th>
+                  <th class="num">Queue</th>
+                  <th class="num">In Service</th>
+                  <th class="num">Completed</th>
+                  <th class="num">Avg Wait</th>
+                  <th class="num">Avg Service</th>
+                  <th class="num">Max Current Wait</th>
+                </tr>
+              </thead>
+              <tbody id="metricsBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
